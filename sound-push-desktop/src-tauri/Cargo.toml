@@ -17,7 +17,9 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-opener = "2"
 # Signed in-app updates (minisign key, no paid certificate) and relaunch after installing.
-tauri-plugin-updater = "2"
+# Without the default `zip` feature: releases ship plain installers and AppImages, never archives of them, and the
+# zip 4 it brings in has unfixed advisories. macOS unpacks its .app.tar.gz without it.
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 tauri-plugin-process = "2"
 tauri-plugin-global-shortcut = "2"
 serde = { version = "1", features = ["derive"] }

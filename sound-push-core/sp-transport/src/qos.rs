@@ -204,7 +204,7 @@ mod tests {
     use super::*;
 
     /// The version of quinn-udp whose send path was read for the limitation documented above.
-    const CHECKED_QUINN_UDP: &str = "0.5.15";
+    const CHECKED_QUINN_UDP: &str = "0.5.16";
 
     /// A tripwire for the day QUIC packets can carry a DSCP.
     ///
