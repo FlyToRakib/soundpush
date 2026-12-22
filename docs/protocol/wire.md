@@ -13,7 +13,7 @@ Supported range: **1.0 – 1.1**. Everything added in 1.1 is gated by a capabili
 - Keep-alive 1 s, idle timeout 10 s.
 - QoS (plan §16.3): media is marked DSCP EF (46) where the platform allows, best effort. Windows: a qWAVE flow per
   peer (traffic type Voice, then EF when the process may set it). Linux, Android, macOS: `IP_TOS`/`IPV6_TCLASS` on
-  the sockets; TLS-over-TCP carries it, but QUIC packets do not yet, because quinn-udp 0.5.15 sets a per-packet TOS
+  the sockets; TLS-over-TCP carries it, but QUIC packets do not yet, because quinn-udp 0.5.16 sets a per-packet TOS
   holding only ECN bits (`sp-transport/src/qos.rs`). A test there pins that version and fails when the dependency
   moves, so the limitation is re-checked instead of forgotten.
 - Connection migration is enabled: a peer whose address changes within the idle timeout keeps its connection.

@@ -106,8 +106,8 @@ impl FractionalResampler {
             // Emit output samples while the read position lies within [h1, h2).
             while self.phase < 1.0 {
                 let t = self.phase as f32;
-                for c in 0..ch {
-                    output.push(hermite(&self.history[c], t));
+                for h in &self.history {
+                    output.push(hermite(h, t));
                 }
                 self.phase += ratio;
             }

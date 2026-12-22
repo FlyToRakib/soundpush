@@ -7,6 +7,7 @@ use std::fmt;
 
 use ed25519_dalek::pkcs8::EncodePrivateKey;
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
@@ -91,10 +92,11 @@ pub struct DeviceIdentity {
 
 impl DeviceIdentity {
     pub fn generate() -> Self {
-        let mut rng = rand::rngs::OsRng;
-        Self {
-            signing: SigningKey::generate(&mut rng),
-        }
+        // Drawn here rather than by `SigningKey::generate`, which wants another major version of
+        // `rand`: an Ed25519 secret is 32 bytes from the operating system's generator either way.
+        let mut secret = Zeroizing::new([0u8; 32]);
+        rand::rngs::OsRng.fill_bytes(secret.as_mut());
+        Self::from_secret_bytes(&secret)
     }
 
     pub fn from_secret_bytes(secret: &[u8; 32]) -> Self {
@@ -234,6 +236,36 @@ mod tests {
         assert_eq!(DeviceId::from_hex(&hex), Some(id.device_id()));
         assert!(id.device_id().display_code().starts_with("SP-"));
         assert_eq!(id.device_id().display_code().len(), 17);
+    }
+
+    /// Pairings are bound to these values: a stored secret must keep giving the same device after
+    /// any change of the Ed25519 library (RFC 8032 §7.1, test 1).
+    #[test]
+    fn a_stored_identity_never_changes() {
+        let secret: [u8; 32] =
+            unhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+                .unwrap()
+                .try_into()
+                .unwrap();
+        let id = DeviceIdentity::from_secret_bytes(&secret);
+        assert_eq!(
+            hex(&id.public_key()),
+            "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"
+        );
+        assert_eq!(id.device_id().to_hex(), "21fe31dfa154a261626bf854046fd227");
+        assert_eq!(
+            hex(&id.sign(b"")),
+            "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+        );
+        let cert = id.certificate().unwrap();
+        assert_eq!(
+            public_key_from_cert(&cert.cert_der).unwrap(),
+            id.public_key()
+        );
+        assert_eq!(
+            hex(&Sha256::digest(&cert.key_pkcs8_der)),
+            "486b0a41b3e7059d6b4aefa78cfb21a8f2662b6258bdd53227468295d892705f"
+        );
     }
 
     #[test]
