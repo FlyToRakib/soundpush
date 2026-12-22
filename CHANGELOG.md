@@ -10,6 +10,15 @@ The release workflow copies that section into the GitHub Release notes.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-23
+
+**Coming from 0.1.0? Install this one by hand.** The keys that signed 0.1.0 were exposed by mistake and
+have been replaced; this is the first published release signed with the new ones (0.1.1 was prepared but never
+published). 0.1.0 should not be used any more.
+
+- **Android:** uninstall SoundPush first, then install the 0.1.2 APK and pair again.
+- **Desktop:** install 0.1.2 over 0.1.0. Updates inside the app work again from this version on.
+
 ### Fixed
 
 - Resume audio after system-audio capture stops during Opus DTX silence. The first media packet
@@ -21,11 +30,13 @@ The release workflow copies that section into the GitHub Release notes.
 ### Security
 
 - Updated libraries with published security advisories. One of them, in the QUIC library, could crash the app while
-  sending audio. Existing pairings are unaffected.
+  sending audio.
 
 ## [0.1.1] - 2026-09-25
 
-**Install this one.** The signing keys that 0.1.0 was signed with were exposed and have been replaced, so
+Never published; everything here is part of 0.1.2.
+
+The signing keys that 0.1.0 was signed with were exposed and have been replaced, so
 0.1.1 is signed with new keys and 0.1.0 should not be used.
 
 ### Security

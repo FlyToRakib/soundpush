@@ -908,7 +908,7 @@ dependencies = [
 
 [[package]]
 name = "sp-discovery"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "mdns-sd",
  "socket2 0.5.10",
@@ -921,7 +921,7 @@ dependencies = [
 
 [[package]]
 name = "sp-protocol"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "bytes",
  "prost",
@@ -930,7 +930,7 @@ dependencies = [
 
 [[package]]
 name = "sp-security"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64",
  "chacha20poly1305",
