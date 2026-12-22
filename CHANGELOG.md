@@ -15,6 +15,13 @@ The release workflow copies that section into the GitHub Release notes.
 - Resume audio after system-audio capture stops during Opus DTX silence. The first media packet
   after a sustained capture gap now marks a discontinuity so receivers resynchronize their
   playback clocks instead of discarding the resumed audio as late.
+- Resumed audio also plays when that marked packet is lost on the way, and after gaps too short to be marked: a
+  receiver playing silence now picks up newer audio by itself instead of treating all of it as late.
+
+### Security
+
+- Updated libraries with published security advisories. One of them, in the QUIC library, could crash the app while
+  sending audio. Existing pairings are unaffected.
 
 ## [0.1.1] - 2026-09-25
 

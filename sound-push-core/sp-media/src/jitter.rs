@@ -53,8 +53,9 @@ pub struct JitterBuffer {
     /// Highest end timestamp received.
     newest_end_ts: u64,
     buffering: bool,
-    /// A DTX silence marker played and no audio since: missing frames are silence, not loss.
-    silent: bool,
+    /// Timestamp of the last DTX silence marker played, with no audio played since: missing
+    /// frames are silence, not loss.
+    silent_since: Option<u64>,
     consecutive_missing: u32,
     target_samples: u64,
     // Jitter estimation (RFC 3550 style, plus a percentile window).
@@ -83,7 +84,7 @@ impl JitterBuffer {
             play_ts: None,
             newest_end_ts: 0,
             buffering: true,
-            silent: false,
+            silent_since: None,
             consecutive_missing: 0,
             target_samples: min.max(cfg.frame_samples as u64),
             last_transit: None,
@@ -114,8 +115,19 @@ impl JitterBuffer {
 
         if let Some(play) = self.play_ts {
             if sender_ts < play {
-                self.stats.late += 1;
-                return;
+                // Silence plays on the local clock, which runs ahead whenever the sender's sample
+                // clock stops (no capture data) or drifts. Audio sent after the silence began is
+                // then the resumed stream, not a late packet: play from it, or every later frame
+                // would be late too. Anything older really is late.
+                let resumed =
+                    !samples.is_empty() && self.silent_since.is_some_and(|since| sender_ts > since);
+                if !resumed {
+                    self.stats.late += 1;
+                    return;
+                }
+                self.play_ts = None;
+                self.buffering = true;
+                self.silent_since = None;
             }
         }
         let frame_len = (samples.len() / self.cfg.channels.max(1)) as u64;
@@ -200,10 +212,10 @@ impl JitterBuffer {
         if let Some(frame) = self.frames.remove(&play) {
             if frame.is_empty() {
                 // DTX marker: silence starts here.
-                self.silent = true;
+                self.silent_since = Some(play);
                 return self.play_silence(play, advance, out);
             }
-            self.silent = false;
+            self.silent_since = None;
             let n = frame.len().min(out.len());
             out[..n].copy_from_slice(&frame[..n]);
             out[n..].fill(0.0);
@@ -214,7 +226,7 @@ impl JitterBuffer {
             return PopStatus::Played;
         }
 
-        if self.silent {
+        if self.silent_since.is_some() {
             return self.play_silence(play, advance, out);
         }
 
@@ -285,7 +297,7 @@ impl JitterBuffer {
         self.play_ts = None;
         self.newest_end_ts = 0;
         self.buffering = true;
-        self.silent = false;
+        self.silent_since = None;
         self.consecutive_missing = 0;
         self.last_transit = None;
     }
@@ -412,6 +424,50 @@ mod tests {
             jb.pop(&mut out);
         }
         assert!(jb.stats().missing > 0);
+    }
+
+    /// Audio until frame 5, silence markers at 5 and 25, then `gap` ticks in which the sender's
+    /// clock stands still while this side keeps playing.
+    fn silent_buffer_after_gap(gap: u64) -> JitterBuffer {
+        let mut jb = JitterBuffer::new(cfg(20, 80));
+        let mut out = vec![0.0; FRAME];
+        let f = FRAME as u64;
+        for tick in 0..30 + gap {
+            match tick {
+                0..5 => jb.push(tick * f, frame(tick * f), tick * f),
+                5 | 25 => jb.push_silence(tick * f, tick * f),
+                _ => {}
+            }
+            jb.pop(&mut out);
+        }
+        jb
+    }
+
+    #[test]
+    fn audio_resumes_after_the_sender_clock_stopped_in_silence() {
+        let mut out = vec![0.0; FRAME];
+        let f = FRAME as u64;
+        for gap in [0u64, 1, 2, 3, 5, 9, 100, 6000] {
+            let mut jb = silent_buffer_after_gap(gap);
+            let before = jb.stats();
+            for n in 30..130u64 {
+                jb.push(n * f, frame(n * f), (n + gap) * f);
+                jb.pop(&mut out);
+            }
+            let after = jb.stats();
+            assert!(after.played - before.played > 90, "{gap} frame gap resumes");
+            assert_eq!(after.late, before.late, "{gap} frame gap: nothing is late");
+        }
+    }
+
+    #[test]
+    fn a_packet_from_before_the_silence_is_still_late() {
+        let mut jb = silent_buffer_after_gap(3);
+        let mut out = vec![0.0; FRAME];
+        let late = jb.stats().late;
+        jb.push(4 * FRAME as u64, frame(4 * FRAME as u64), 0);
+        assert_eq!(jb.stats().late, late + 1);
+        assert_eq!(jb.pop(&mut out), PopStatus::Silence, "silence goes on");
     }
 
     #[test]
